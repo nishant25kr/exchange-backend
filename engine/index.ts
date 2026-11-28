@@ -7,6 +7,7 @@ sendClinet.connect()
 
 const USER_USD_BALANCES: Record<number, number> = {};
 const STOCK_BALANCES: Record<number, Record<string, number>> = {};
+const SOL_ORDERBOOK = new OrderBook('sol')
 
 setInterval(() => {
     console.log("USD:", USER_USD_BALANCES)
@@ -65,6 +66,14 @@ client.connect()
                 }
                 console.log(balance)
                 await sendClinet.HSET(String(parsedData.payload.callbackId), { USD: balance })
+            }
+
+            if (parsedData.type == "create_order") {
+                
+            }
+
+            if (parsedData.type == "cancel_order") {
+                
             }
         }
     })

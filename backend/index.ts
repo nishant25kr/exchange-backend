@@ -196,6 +196,14 @@ app.post("/getbalance", middleware, async (req, res) => {
 
 })
 
+app.post('/order',middleware,async(req, res) => {
+    
+})
+
+app.post('/cancle', middleware, async(req,res) => {
+
+})
+
 app.get("/", (req, res) => {
     res.status(200).json({
         message: "Hello there"
