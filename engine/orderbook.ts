@@ -60,8 +60,18 @@ export class OrderBook {
                 }
             }
 
-
-
+            if(OriginalQuentityLeft){
+                if(!this.orderbook.ask.has(price)){
+                    this.orderbook.ask.set(price,{order:[]})
+                }
+                
+                //todo: fix the type issue
+                this.orderbook.ask.get(price)?.order.push(
+                    userId,
+                    qty,
+                    (qty - OriginalQuentityLeft),
+                    Math.floor(Math.random())*1000)
+            }
         }
     }
 }
