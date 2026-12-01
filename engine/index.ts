@@ -1,4 +1,5 @@
 import { createClient } from 'redis'
+import { OrderBook } from './orderbook';
 
 const client = createClient();
 
@@ -9,10 +10,10 @@ const USER_USD_BALANCES: Record<number, number> = {};
 const STOCK_BALANCES: Record<number, Record<string, number>> = {};
 const SOL_ORDERBOOK = new OrderBook('sol')
 
-setInterval(() => {
-    console.log("USD:", USER_USD_BALANCES)
-    console.log("Stock:", STOCK_BALANCES)
-}, 2000);
+// setInterval(() => {
+//     console.log("USD:", USER_USD_BALANCES)
+//     console.log("Stock:", STOCK_BALANCES)
+// }, 2000);
 
 client.connect()
     .then(async () => {
@@ -62,14 +63,23 @@ client.connect()
                 if(!USER_USD_BALANCES[userId]){
                     balance = 0
                 }else{
-                    balance =  USER_USD_BALANCES[userId]
+                    balance = USER_USD_BALANCES[userId]
                 }
                 console.log(balance)
                 await sendClinet.HSET(String(parsedData.payload.callbackId), { USD: balance })
             }
 
             if (parsedData.type == "create_order") {
-                
+                const userId = parsedData.payload.userId;
+                const type = parsedData.payload.type;
+                const price = parsedData.payload.price;
+                const qty = parsedData.payload.qty;
+
+                const fills = SOL_ORDERBOOK.addOrder(userId, type, price, qty);
+                const result = JSON.stringify(fills)
+                console.log(typeof fills)
+                //todo: array cant be store in map in redis
+                // await sendClinet.HSET(String(parsedData.payload.callbackId),{result: result})
             }
 
             if (parsedData.type == "cancel_order") {

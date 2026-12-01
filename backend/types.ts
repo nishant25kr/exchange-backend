@@ -27,3 +27,10 @@ export const DepositSchema = z.object({
 export const GetBalanceSchema = z.object({
     callbackId : z.number()
 })
+
+export const PlaceOrderSchema = z.object({
+    type: z.string(),
+    price: z.number(),
+    qty: z.number(),
+    callbackId: z.number()
+})

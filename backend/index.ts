@@ -1,11 +1,12 @@
 import express, { Router } from 'express';
-import { CreateUserSchema, DepositSchema, GetBalanceSchema, OnrampSchema, SigninUserSchema } from './types';
+import { CreateUserSchema, DepositSchema, GetBalanceSchema, OnrampSchema, PlaceOrderSchema, SigninUserSchema } from './types';
 import { DATABASE_URL, JWT_SECRET } from './config';
 import jwt from "jsonwebtoken"
 import { middleware } from './middleware';
 import { createClient } from 'redis'
 import { db } from './src/prisma/db';
 
+const ENGINE_QUEUE = "engine-queue"
 const client = createClient();
 client.connect()
 
@@ -156,13 +157,12 @@ app.post("/getbalance", middleware, async (req, res) => {
 
     const parsedData = GetBalanceSchema.safeParse(req.body);
     if (!parsedData.success) {
-        return res.status(200).json({
+        return res.status(411).json({
             message: "Validation failed"
         })
     }
 
     try {
-        console.log('hello1')
         await client.lPush("engine-queue", JSON.stringify({
             type: "get_balances",
             payload: {
@@ -170,15 +170,12 @@ app.post("/getbalance", middleware, async (req, res) => {
                 callbackId: parsedData.data.callbackId
             }
         }))
-        console.log('hello2')
         let result;
         
-        console.log('hello3',parsedData.data.callbackId)
         while (true) {
             const value = await client.HGETALL(String(parsedData.data.callbackId))
             if (Object.keys(value).length == 0) continue;
-            console.log(value)
-            
+    
             result = value;
             break;
         }
@@ -197,6 +194,44 @@ app.post("/getbalance", middleware, async (req, res) => {
 })
 
 app.post('/order',middleware,async(req, res) => {
+    console.log("hello there")
+    console.log(req.body)
+    const parsedData = PlaceOrderSchema.safeParse(req.body);
+    if(!parsedData.success){
+        return res.status(411).json({
+            message:"Validation failed"
+        })
+    }
+
+    try {
+        await client.lPush(ENGINE_QUEUE, JSON.stringify({
+            type:"create_order",
+            payload: {
+                userId: (req as any).user.id,
+                type: parsedData.data.type,
+                price: parsedData.data.price,
+                qty: parsedData.data.qty
+            }
+        }))
+
+        let result;
+        while(true){
+            const value = await client.HGETALL(String(parsedData.data.callbackId))
+            if (Object.keys(value).length == 0) continue;
+    
+            result = value;
+            break;
+        }
+
+        res.status(200).json({
+            message:"Order craeted Successfully",
+            fills: result
+        })
+    } catch (error) {
+        res.status(411).json({
+            message: "Something went wrong"
+        })
+    }
     
 })
 
