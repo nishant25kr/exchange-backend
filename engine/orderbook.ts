@@ -31,14 +31,32 @@ export class OrderBook {
             bids: new Map()
         }
         setInterval(() => {
-            console.log(this.orderbook)
-        }, 2000);
+            console.log("==================================");
+            console.log("ask");
+            this.orderbook.ask.forEach(price => {
+                console.log(`${price}:{`)
+                price.order.forEach(order => {
+                    console.log(order)
+                })
+                console.log(`{`)
+            })
+        // console.log("==================================");
+        //     console.log("ask:")
+        //     this.orderbook.ask.forEach(price => {
+        //         price.order.forEach(order => {
+        //             console.log(order)
+        //         })
+        //     })
+
+        }, 5000);
     }
 
-    addOrder(userId: number, type: "ask" | "bid", price: number, qty: number) : (Fill | OrderBookUpdate)[]  {
-        console.log("inside the addOrder", userId, type, price, qty)
+    addOrder(userId: number, type: "ask" | "bids", price: number, qty: number) : (Fill | OrderBookUpdate)[]  {
+
         const fills : (Fill | OrderBookUpdate)[] = [];
+
         if (type == 'ask') {
+            console.log("Inside seller ask");
             const bidOrders = [...this.orderbook.bids.keys()].sort((a, b) => Number(b) - Number(a));
 
             let OriginalQuentityLeft = qty;
@@ -79,7 +97,7 @@ export class OrderBook {
 
                 }
             }
-
+            console.log(OriginalQuentityLeft === qty ? "No bid match": "bid match" )
             if (OriginalQuentityLeft) {
                 if (!this.orderbook.ask.has(price)) {
                     this.orderbook.ask.set(price, { order: [] })
@@ -101,18 +119,23 @@ export class OrderBook {
             }
         }
 
-        if (type == 'bid') {
-            const askOrders = [...this.orderbook.ask.keys()].sort((a, b) => Number(a) - Number(b));
+        if (type == 'bids') {
+            console.log("Inside buyer bids");
 
+            const SellerPrices = [...this.orderbook.ask.keys()].sort((a, b) => Number(a) - Number(b));
+            
             let OriginalQuantityLeft = qty;
-            for (let i = 0; i < askOrders.length; i++) {
-                const askPrice = askOrders[i];
-                let IndividualAskOrder = this.orderbook.ask.get(askPrice!)
-                for (let j = 0; j < IndividualAskOrder?.order.length!; j++) {
-                    const order = IndividualAskOrder?.order[j]!;
+            for (let i = 0; i < SellerPrices.length; i++) {
+                const OrderPrice = SellerPrices[i]!;
+                if(OrderPrice > price) break;
+                let IndividualSellerOrder = this.orderbook.ask.get(OrderPrice)
+                //todo: check after fills.push in if block both the loops breake or only indside one
+                for (let j = 0; j < IndividualSellerOrder?.order.length!; j++) {
+                    const order = IndividualSellerOrder?.order[j]!;
+                    console.log(order);
                     const leftquantity = order?.qty! - order?.filedQty!
                     if (leftquantity >= OriginalQuantityLeft) {
-                        IndividualAskOrder!.order[j]!.filedQty += OriginalQuantityLeft;
+                        IndividualSellerOrder!.order[j]!.filedQty += OriginalQuantityLeft;
                         fills.push({
                             type: 'fill',
                             seller: order.userId,
@@ -131,7 +154,7 @@ export class OrderBook {
                             qty: leftquantity
                         })
                         OriginalQuantityLeft -= leftquantity;
-                        IndividualAskOrder!.order = IndividualAskOrder!.order.filter( x => x.orderId !== order.orderId)!;
+                        IndividualSellerOrder!.order = IndividualSellerOrder!.order.filter( x => x.orderId !== order.orderId)!;
                     }
 
                     if(OriginalQuantityLeft = 0){

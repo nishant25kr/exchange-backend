@@ -199,9 +199,9 @@ test("create order works fine", async() => {
         
     
     const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
-        type :"ask",
+        type :"bids",
         price: 10,
-        qty: 10,
+        qty: 1,
         callbackId,
     }, {
         headers:{
@@ -210,7 +210,7 @@ test("create order works fine", async() => {
         }
     })
     
-    console.log(OrderResponse.data)
+    console.log(JSON.parse(OrderResponse.data.fills.result))
 
 
     

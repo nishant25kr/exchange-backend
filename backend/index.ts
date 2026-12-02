@@ -210,7 +210,8 @@ app.post('/order',middleware,async(req, res) => {
                 userId: (req as any).user.id,
                 type: parsedData.data.type,
                 price: parsedData.data.price,
-                qty: parsedData.data.qty
+                qty: parsedData.data.qty,
+                callbackId: parsedData.data.callbackId
             }
         }))
 

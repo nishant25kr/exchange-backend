@@ -23,8 +23,6 @@ client.connect()
                 continue;
             }
             const parsedData = JSON.parse(value.element)
-            console.log(parsedData)
-            console.log("hello")
 
             if (parsedData.type == "onramp") {
                 
@@ -77,9 +75,13 @@ client.connect()
 
                 const fills = SOL_ORDERBOOK.addOrder(userId, type, price, qty);
                 const result = JSON.stringify(fills)
-                console.log(typeof fills)
-                //todo: array cant be store in map in redis
-                // await sendClinet.HSET(String(parsedData.payload.callbackId),{result: result})
+
+                try {
+                    await sendClinet.HSET(String(parsedData.payload.callbackId),{result: result})
+                } catch (error: any) {
+                    console.log("error",error)
+                    
+                }
             }
 
             if (parsedData.type == "cancel_order") {
