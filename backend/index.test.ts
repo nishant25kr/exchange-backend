@@ -161,8 +161,66 @@ const return_queue = "response_queue"
 //     expect(getBalance_Response.data.message).toBe("balance fetch successfully")
 // })
 
-test("create order works fine", async() => {
-    const username = "Nishant" + Math.random()
+// test("create order works fine", async() => {
+//     const username = "Nishant" + Math.random()
+//     const password = '123123'
+//     const callbackId = Math.floor(Math.random() * 1000)
+
+//     const signupResponse = await axios.post(`${BACKEND_URL}/signup`, {
+//         username,
+//         password
+//     })
+//     expect(signupResponse.status).toBe(200)
+//     expect(signupResponse.data.message).toBe("Signup successfull")
+
+//     const signInresponse = await axios.post(`${BACKEND_URL}/signin`, {
+//         username,
+//         password
+//     })
+//     expect(signInresponse.status).toBe(200)
+//     expect(signInresponse.data.message).toBe("SignIn successfull")
+
+//     const token = signInresponse.data.token
+
+//     const depositResponse = await axios.post(`${BACKEND_URL}/onramp`, {
+//         usd: 10,
+//         return_queue,
+//         callbackId,
+//     }, {
+//         headers:{
+//             'Authorization': `Bearer ${token}`,
+//             'Content-Type': 'application/json'
+//         }
+//     })
+    
+//     expect(depositResponse.status).toBe(200)
+//     expect(depositResponse.data.message).toBe("Onramp completed")
+
+        
+    
+//     const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
+//         type :"bids",
+//         price: 10,
+//         qty: 20,
+//         callbackId,
+//     }, {
+//         headers:{
+//             'Authorization': `Bearer ${token}`,
+//             'Content-Type': 'application/json'
+//         }
+//     })
+    
+//     console.log(JSON.parse(OrderResponse.data.fills.result))
+    
+
+
+    
+// })
+
+
+
+test("cancel order works fine", async() => {
+const username = "Nishant" + Math.random()
     const password = '123123'
     const callbackId = Math.floor(Math.random() * 1000)
 
@@ -199,9 +257,9 @@ test("create order works fine", async() => {
         
     
     const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
-        type :"bids",
+        type :"ask",
         price: 10,
-        qty: 1,
+        qty: 20,
         callbackId,
     }, {
         headers:{
@@ -210,11 +268,21 @@ test("create order works fine", async() => {
         }
     })
     
-    console.log(JSON.parse(OrderResponse.data.fills.result))
+    const order = JSON.parse(OrderResponse.data.fills.result)
+    const orderId = order[order.length-1].orderId
 
-
+    const CancelOrderResponse = await axios.post(`${BACKEND_URL}/cancel`, {
+        type :"ask",
+        price: 10,
+        orderId: orderId
+        
+    }, {
+        headers:{
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+        }
+    })
     
+    expect(CancelOrderResponse.data.message).toBe("success");
+        
 })
-
-
-

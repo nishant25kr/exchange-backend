@@ -1,5 +1,6 @@
 import { createClient } from 'redis'
 import { OrderBook } from './orderbook';
+import { parse } from 'zod';
 
 const client = createClient();
 
@@ -85,7 +86,17 @@ client.connect()
             }
 
             if (parsedData.type == "cancel_order") {
-                
+                const type = parsedData.payload.type;
+                const price = parsedData.payload.price;
+                const orderId = parsedData.payload.orderId;
+                const callbackId = parsedData.payload.callbackId
+                const response = SOL_ORDERBOOK.cancleOrder(121,type,price,orderId)
+                const result = JSON.stringify(response)
+                try {
+                    await sendClinet.HSET(String(callbackId), { result: result });
+                } catch (error) {
+                    console.log("error",error)
+                }
             }
         }
     })

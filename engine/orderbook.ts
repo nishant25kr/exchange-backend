@@ -1,20 +1,22 @@
 interface Fill {
     type: 'fill',
     buyer: number,
-    seller : number,
+    seller: number,
     price: number,
     qty: number
 }
 
 interface OrderBookUpdate {
-    type : 'orderbookupdate',
+    type: 'orderbookupdate',
     userId: number,
     price: number,
-    qty: number
+    qty: number,
+    orderId: number
 }
 
 export class OrderBook {
     private symbol: string;
+    private nextOrderId: number;
     private orderbook: {
         ask: Map<number, {
             order: { userId: number, qty: number, filedQty: number, orderId: number }[]
@@ -23,167 +25,197 @@ export class OrderBook {
             order: { userId: number, qty: number, filedQty: number, orderId: number }[]
         }>
     }
-    
+
     constructor(symbol: string) {
         this.symbol = symbol;
+        this.nextOrderId = 1;
         this.orderbook = {
             ask: new Map(),
             bids: new Map()
         }
-        setInterval(() => {
-            console.log("==================================");
-            console.log("ask");
-            this.orderbook.ask.forEach(price => {
-                console.log(`${price}:{`)
-                price.order.forEach(order => {
-                    console.log(order)
-                })
-                console.log(`{`)
-            })
-        // console.log("==================================");
-        //     console.log("ask:")
-        //     this.orderbook.ask.forEach(price => {
-        //         price.order.forEach(order => {
-        //             console.log(order)
-        //         })
-        //     })
 
-        }, 5000);
+        setInterval(() => {
+            console.dir(this.orderbook, { depth: null, colors: true });
+        }, 2000);
+
     }
 
-    addOrder(userId: number, type: "ask" | "bids", price: number, qty: number) : (Fill | OrderBookUpdate)[]  {
-
-        const fills : (Fill | OrderBookUpdate)[] = [];
+    addOrder(userId: number, type: "ask" | "bids", price: number, qty: number): (Fill | OrderBookUpdate)[] {
+        const fills: (Fill | OrderBookUpdate)[] = [];
 
         if (type == 'ask') {
-            console.log("Inside seller ask");
             const bidOrders = [...this.orderbook.bids.keys()].sort((a, b) => Number(b) - Number(a));
+            let remainingQuantity = qty;
 
-            let OriginalQuentityLeft = qty;
             for (let i = 0; i < bidOrders.length; i++) {
                 const orderPrice = Number(bidOrders[i]);
-                if (orderPrice >= price) {
-                    let IndividualSellerOrders = this.orderbook.bids.get(orderPrice)?.order!;
-                    for (let j = 0; j < IndividualSellerOrders.length; j++) {
-                        const SellerOrder = IndividualSellerOrders[j]!;
-                        const leftquantity = SellerOrder.qty - SellerOrder.filedQty
-                        if (leftquantity >= OriginalQuentityLeft) {
-                            IndividualSellerOrders[j]!.filedQty += OriginalQuentityLeft;
-                            // this.orderbook.bids.get(orderPrice)
-                            fills.push({
-                                type: 'fill',
-                                buyer: SellerOrder.userId,
-                                seller: userId,
-                                price: orderPrice,
-                                qty: OriginalQuentityLeft
-                            })
-                            OriginalQuentityLeft = 0;
-                            break;
-                        } else {
-                            fills.push({
-                                type: 'fill',
-                                seller: SellerOrder.userId,
-                                buyer: userId,
-                                price: orderPrice,
-                                qty: leftquantity
-                            })
-                            OriginalQuentityLeft -= leftquantity
-                            IndividualSellerOrders = IndividualSellerOrders.filter(order => order.orderId !== SellerOrder.orderId)
+                if (orderPrice < price) break;
+
+                const restingOrders = this.orderbook.bids.get(orderPrice)?.order!;
+                let j = 0;
+                while (j < restingOrders.length) {
+                    const restingOrder = restingOrders[j]!;
+                    const restingQuantity = restingOrder.qty - restingOrder.filedQty;
+
+                    if (remainingQuantity <= restingQuantity) {
+                        restingOrder.filedQty += remainingQuantity;
+                        fills.push({
+                            type: 'fill',
+                            buyer: restingOrder.userId,
+                            seller: userId,
+                            price: orderPrice,
+                            qty: remainingQuantity
+                        });
+                        remainingQuantity = 0;
+                        if (restingOrder.filedQty === restingOrder.qty) {
+                            restingOrders.splice(j, 1);
                         }
-                    }
-                    if (OriginalQuentityLeft == 0) {
                         break;
                     }
 
+                    fills.push({
+                        type: 'fill',
+                        buyer: restingOrder.userId,
+                        seller: userId,
+                        price: orderPrice,
+                        qty: restingQuantity
+                    });
+                    remainingQuantity -= restingQuantity;
+                    restingOrders.splice(j, 1);
                 }
+
+                if (restingOrders.length === 0) {
+                    this.orderbook.bids.delete(orderPrice);
+                }
+                if (remainingQuantity === 0) break;
             }
-            console.log(OriginalQuentityLeft === qty ? "No bid match": "bid match" )
-            if (OriginalQuentityLeft) {
+
+            if (remainingQuantity > 0) {
                 if (!this.orderbook.ask.has(price)) {
                     this.orderbook.ask.set(price, { order: [] })
                 }
-
+                const orderId = this.nextOrderId++
                 this.orderbook.ask.get(price)?.order.push({
                     userId: userId,
                     qty: qty,
-                    filedQty: (qty - OriginalQuentityLeft),
-                    orderId: (Math.floor(Math.random() * 1000))
+                    filedQty: qty - remainingQuantity,
+                    orderId: orderId
                 })
 
                 fills.push({
                     type: 'orderbookupdate',
                     userId,
                     price: price,
-                    qty: OriginalQuentityLeft
+                    qty: remainingQuantity,
+                    orderId: orderId
                 })
             }
         }
 
         if (type == 'bids') {
-            console.log("Inside buyer bids");
-
             const SellerPrices = [...this.orderbook.ask.keys()].sort((a, b) => Number(a) - Number(b));
-            
-            let OriginalQuantityLeft = qty;
+            let remainingQuantity = qty;
+
             for (let i = 0; i < SellerPrices.length; i++) {
                 const OrderPrice = SellerPrices[i]!;
-                if(OrderPrice > price) break;
-                let IndividualSellerOrder = this.orderbook.ask.get(OrderPrice)
-                //todo: check after fills.push in if block both the loops breake or only indside one
-                for (let j = 0; j < IndividualSellerOrder?.order.length!; j++) {
-                    const order = IndividualSellerOrder?.order[j]!;
-                    console.log(order);
-                    const leftquantity = order?.qty! - order?.filedQty!
-                    if (leftquantity >= OriginalQuantityLeft) {
-                        IndividualSellerOrder!.order[j]!.filedQty += OriginalQuantityLeft;
+                if (OrderPrice > price) break;
+
+                const restingOrders = this.orderbook.ask.get(OrderPrice)?.order!;
+                let j = 0;
+                while (j < restingOrders.length) {
+                    const restingOrder = restingOrders[j]!;
+                    const restingQuantity = restingOrder.qty - restingOrder.filedQty;
+
+                    if (remainingQuantity <= restingQuantity) {
+                        restingOrder.filedQty += remainingQuantity;
                         fills.push({
                             type: 'fill',
-                            seller: order.userId,
+                            seller: restingOrder.userId,
                             buyer: userId,
-                            price: price,
-                            qty: OriginalQuantityLeft
-                        })
-                        OriginalQuantityLeft = 0;
+                            price: OrderPrice,
+                            qty: remainingQuantity
+                        });
+                        remainingQuantity = 0;
+                        if (restingOrder.filedQty === restingOrder.qty) {
+                            restingOrders.splice(j, 1);
+                        }
                         break;
-                    }else{
-                        fills.push({
-                            type: 'fill',
-                            seller: order.userId,
-                            buyer: userId,
-                            price: price,
-                            qty: leftquantity
-                        })
-                        OriginalQuantityLeft -= leftquantity;
-                        IndividualSellerOrder!.order = IndividualSellerOrder!.order.filter( x => x.orderId !== order.orderId)!;
                     }
 
-                    if(OriginalQuantityLeft = 0){
-                        break
-                    }
+                    fills.push({
+                        type: 'fill',
+                        seller: restingOrder.userId,
+                        buyer: userId,
+                        price: OrderPrice,
+                        qty: restingQuantity
+                    });
+                    remainingQuantity -= restingQuantity;
+                    restingOrders.splice(j, 1);
                 }
+
+                if (restingOrders.length === 0) {
+                    this.orderbook.ask.delete(OrderPrice);
+                }
+                if (remainingQuantity === 0) break;
             }
 
-            if(OriginalQuantityLeft){
-                if(!this.orderbook.bids.has(price)){
-                    this.orderbook.bids.set(price, { order:[] });
+            if (remainingQuantity > 0) {
+                if (!this.orderbook.bids.has(price)) {
+                    this.orderbook.bids.set(price, { order: [] });
                 }
-
+                const orderId = this.nextOrderId++
                 this.orderbook.bids.get(price)?.order.push({
                     userId,
                     qty,
-                    filedQty: qty - OriginalQuantityLeft,
-                    orderId: Math.floor(Math.random() * 1000)
+                    filedQty: qty - remainingQuantity,
+                    orderId: orderId
                 })
-                
+
                 fills.push({
                     type: 'orderbookupdate',
                     userId,
                     price,
-                    qty
+                    qty: remainingQuantity,
+                    orderId: orderId
+
                 })
             }
         }
-        
+
         return fills;
+    }
+
+    cancleOrder(userId: number, type: "ask" | "bid", price: number, orderId: number) {
+        console.log(userId, type, price, orderId)
+        let result;
+
+        if (type == "ask") {
+
+            if (!this.orderbook.ask.get(price)?.order.find(o => o.orderId === orderId)) {
+                return result = { message: "orderId not found" }
+                
+            }
+
+            const order = this.orderbook.ask.get(price)!.order.filter(o => o.orderId !== orderId)
+
+            this.orderbook.ask.set(price, { order: order })
+
+            return result = {message:'success'};
+
+        }
+
+        if (type == "bid") {
+            if (!this.orderbook.bids.get(price)?.order.find(o => o.orderId === orderId)) {
+                return result = { message: "orderId not found" }
+            }
+
+            const order = this.orderbook.bids.get(price)!.order.filter(o => o.orderId !== orderId)
+
+            this.orderbook.bids.set(price, { order: order })
+
+            return result = {message:'success'};
+
+        }
+
     }
 }

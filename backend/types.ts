@@ -34,3 +34,10 @@ export const PlaceOrderSchema = z.object({
     qty: z.number(),
     callbackId: z.number()
 })
+
+export const DeleteOrderSchema = z.object({
+    type: z.string(),
+    price: z.number(),
+    orderId: z.number(),
+
+})

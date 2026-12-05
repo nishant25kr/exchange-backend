@@ -1,10 +1,11 @@
 import express, { Router } from 'express';
-import { CreateUserSchema, DepositSchema, GetBalanceSchema, OnrampSchema, PlaceOrderSchema, SigninUserSchema } from './types';
+import { CreateUserSchema, DeleteOrderSchema, DepositSchema, GetBalanceSchema, OnrampSchema, PlaceOrderSchema, SigninUserSchema } from './types';
 import { DATABASE_URL, JWT_SECRET } from './config';
 import jwt from "jsonwebtoken"
 import { middleware } from './middleware';
 import { createClient } from 'redis'
 import { db } from './src/prisma/db';
+import { object } from 'zod';
 
 const ENGINE_QUEUE = "engine-queue"
 const client = createClient();
@@ -236,7 +237,57 @@ app.post('/order',middleware,async(req, res) => {
     
 })
 
-app.post('/cancle', middleware, async(req,res) => {
+app.post('/cancel', middleware, async(req,res) => {
+    const parsedData = DeleteOrderSchema.safeParse(req.body)  
+    const callbackId = Math.floor(Math.random() * 1000)
+    
+    if(!parsedData.success){
+        console.log("hello there from success")
+        return res.status(411).json({
+            message:"Validation failed"
+        })
+    }
+
+
+    try {
+        await client.lPush(ENGINE_QUEUE,JSON.stringify({
+            type:"cancel_order",
+            payload:{
+                type: parsedData.data.type,
+                price: parsedData.data.price,
+                orderId: parsedData.data.orderId,
+                callbackId: callbackId
+            }
+        }))
+
+        let result;
+
+        while(true){
+            const value = await client.HGETALL(String(callbackId))
+            if(Object.keys(value).length == 0) continue
+
+            result = value
+            
+            break;
+        }
+
+        console.log(JSON.parse(result?.result!))
+        const response = JSON.parse(result?.result!)
+
+        // if(result.message !== 'success'){
+        //     return res.status(411).json({
+        //         message: response.message
+        //     })
+        // }
+
+
+        res.status(200).json({
+            message: response.message
+        })
+
+    } catch (error: any) {
+        console.log(error.message)
+    }
 
 })
 
