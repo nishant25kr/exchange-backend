@@ -1,6 +1,5 @@
 import { createClient } from 'redis'
 import { OrderBook } from './orderbook';
-import { parse } from 'zod';
 
 const client = createClient();
 
@@ -11,10 +10,10 @@ const USER_USD_BALANCES: Record<number, number> = {};
 const STOCK_BALANCES: Record<number, Record<string, number>> = {};
 const SOL_ORDERBOOK = new OrderBook('sol')
 
-// setInterval(() => {
-//     console.log("USD:", USER_USD_BALANCES)
-//     console.log("Stock:", STOCK_BALANCES)
-// }, 2000);
+setInterval(() => {
+    console.log("USD:", USER_USD_BALANCES)
+    console.log("Stock:", STOCK_BALANCES)
+}, 2000);
 
 client.connect()
     .then(async () => {
@@ -73,8 +72,34 @@ client.connect()
                 const type = parsedData.payload.type;
                 const price = parsedData.payload.price;
                 const qty = parsedData.payload.qty;
+                const ticker = parsedData.payload.ticker
+
+                if(type === 'ask'){
+                    const availableQty = STOCK_BALANCES[userId]?.[ticker] ?? 0;
+                    if(availableQty < qty){
+                        const response = {
+                            type:'Error',
+                            message: "you have less Quantity"
+                        }
+                        await sendClinet.HSET(String(parsedData.payload.callbackId), response);
+                        return
+                    }
+                }
+                
+                if(type === 'bids'){
+                    const requiredAmount = price * qty
+                    if(USER_USD_BALANCES[userId]! < requiredAmount){
+                        const response = {
+                            type:'Error',
+                            message: "you have less USD"
+                        }
+                        await sendClinet.HSET(String(parsedData.payload.callbackId), response);
+                        return
+                    }
+                }
 
                 const fills = SOL_ORDERBOOK.addOrder(userId, type, price, qty);
+                console.log("fills",fills)
                 const result = JSON.stringify(fills)
 
                 try {
@@ -92,6 +117,9 @@ client.connect()
                 const callbackId = parsedData.payload.callbackId
                 const response = SOL_ORDERBOOK.cancleOrder(121,type,price,orderId)
                 const result = JSON.stringify(response)
+
+
+
                 try {
                     await sendClinet.HSET(String(callbackId), { result: result });
                 } catch (error) {

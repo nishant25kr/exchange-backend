@@ -224,6 +224,15 @@ app.post('/order',middleware,async(req, res) => {
             result = value;
             break;
         }
+console.log(result)
+        if(result.type === "Error"){
+            console.log(result)
+            res.status(200).json({
+                type: result.type,
+                message: result.message
+            })
+            return
+        }
 
         res.status(200).json({
             message:"Order craeted Successfully",
