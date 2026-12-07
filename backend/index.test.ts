@@ -1,4 +1,4 @@
-import { test, describe, expect } from "bun:test";
+import { test, expect } from "bun:test";
 import axios from "axios";
 
 const BACKEND_URL = "http://localhost:3000"
@@ -221,9 +221,6 @@ test("cancel order works fine", async() => {
 
     const username = "Nishant" + Math.random()
     const password = '123123'
-    
-    const username1 = "Nishant" + Math.random()
-    const password1 = '123123'
 
     const callbackId = Math.floor(Math.random() * 1000)
     
@@ -233,16 +230,7 @@ test("cancel order works fine", async() => {
     })
     expect(signupResponse.status).toBe(200)
     expect(signupResponse.data.message).toBe("Signup successfull")
-    
-    
-    const signupResponse1 = await axios.post(`${BACKEND_URL}/signup`, {
-        username : username1,
-        password : password1
-    })
-
-    expect(signupResponse1.status).toBe(200)
-    expect(signupResponse1.data.message).toBe("Signup successfull")
-    
+        
     const signInresponse = await axios.post(`${BACKEND_URL}/signin`, {
         username,
         password
@@ -252,17 +240,7 @@ test("cancel order works fine", async() => {
     
 
     const token = signInresponse.data.token
-    
-    const signInresponse1 = await axios.post(`${BACKEND_URL}/signin`, {
-         username : username1,
-        password : password1
-    })
-    expect(signInresponse1.status).toBe(200)
-    expect(signInresponse1.data.message).toBe("SignIn successfull")
-
-    
-    const token1 = signInresponse1.data.token
-    
+        
     const onrampResponse = await axios.post(`${BACKEND_URL}/onramp`, {
         usd: 10,
         return_queue,
@@ -278,20 +256,6 @@ test("cancel order works fine", async() => {
     expect(onrampResponse.status).toBe(200)
     expect(onrampResponse.data.message).toBe("Onramp completed")
     
-    const onrampResponse1 = await axios.post(`${BACKEND_URL}/onramp`, {
-        usd: 10,
-        return_queue,
-        callbackId,
-    }, {
-        headers:{
-            'Authorization': `Bearer ${token1}`,
-            'Content-Type': 'application/json'
-        }
-    })
-    
-    expect(onrampResponse1.status).toBe(200)
-    expect(onrampResponse1.data.message).toBe("Onramp completed")
-    
     
     const depositeResponse = await axios.post(`${BACKEND_URL}/deposite`, {
         qty: 10,
@@ -306,7 +270,6 @@ test("cancel order works fine", async() => {
     expect(depositeResponse.status).toBe(200)
     expect(onrampResponse.data.message).toBe("Onramp completed")
     
-
     const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
         type :"ask",
         price: 5,
@@ -318,56 +281,22 @@ test("cancel order works fine", async() => {
         }
     })
     
-    console.log(OrderResponse.data)
+    expect(OrderResponse.status).toBe(200)   
+    expect(OrderResponse.data.message).toBe("Order craeted Successfully")
     
-
-    const OrderResponse1 = await axios.post(`${BACKEND_URL}/order`, {
-        type :"bids",
+    const CancelOrderResponse = await axios.post(`${BACKEND_URL}/cancel`, {
+        type :"ask",
         price: 5,
-        qty: 1,
+        orderId: OrderResponse.data.orderId
+        
     }, {
         headers:{
-            'Authorization': `Bearer ${token1}`,
+            'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
         }
     })
     
-    console.log("hello there")
-    console.log(OrderResponse1.data)
-
-    //todo: write the test when sell order is save then order the buyer 
-    // and rewrite the inmemory data of engine
-
-
-    // const OrderResponse2 = await axios.post(`${BACKEND_URL}/order`, {
-    //     type :"bids",
-    //     price: 5,
-    //     qty: 1,
-    // }, {
-    //     headers:{
-    //         'Authorization': `Bearer ${token}`,
-    //         'Content-Type': 'application/json'
-    //     }
-    // })
-    
-    // console.log("hello there")
-    // console.log(OrderResponse2.data)
-
-    // const order = OrderResponse.data.fills.result
-    // const orderId = order[order.length-1].orderId
-
-    // const CancelOrderResponse = await axios.post(`${BACKEND_URL}/cancel`, {
-    //     type :"ask",
-    //     price: 10,
-    //     orderId: orderId
-        
-    // }, {
-    //     headers:{
-    //         'Authorization': `Bearer ${token}`,
-    //         'Content-Type': 'application/json'
-    //     }
-    // })
-    
-    // expect(CancelOrderResponse.data.message).toBe("success");
+    expect(OrderResponse.status).toBe(200)   
+    expect(CancelOrderResponse.data.message).toBe("success");
         
 })

@@ -97,10 +97,11 @@ client.connect()
                         return
                     }
                 }
+                const orderId = Math.floor(Math.random() * 1000)
+                
+                const res = SOL_ORDERBOOK.addOrder(userId, type, price, qty,orderId);
 
-                const fills = SOL_ORDERBOOK.addOrder(userId, type, price, qty);
-
-                fills.forEach(fill => {
+                res.fills.forEach(fill => {
 
                     if (fill.type === 'orderbookupdate') {
                         
@@ -133,9 +134,8 @@ client.connect()
 
                         }
                         if (type == 'ask') {
-console.log("hello there")
+
                             USER_USD_BALANCES[fill.seller]! += fill.qty * fill.price;
-                            // USER_USD_BALANCES[fill.buyer]! -= fill.qty * fill.price;
 
                             if (!STOCK_BALANCES[fill.buyer]) {
                                 STOCK_BALANCES[fill.buyer] = {}
@@ -152,8 +152,8 @@ console.log("hello there")
 
                 })
 
-                console.log("fills", fills)
-                const result = JSON.stringify(fills)
+                console.log("res", res)
+                const result = JSON.stringify(res)
 
                 try {
                     await sendClinet.HSET(String(parsedData.payload.callbackId), { result: result })
@@ -171,7 +171,7 @@ console.log("hello there")
                 const response = SOL_ORDERBOOK.cancleOrder(121, type, price, orderId)
                 const result = JSON.stringify(response)
 
-
+                console.log("inside",parsedData.payload)
 
                 try {
                     await sendClinet.HSET(String(callbackId), { result: result });

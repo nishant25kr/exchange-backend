@@ -231,7 +231,7 @@ app.post('/order',middleware,async(req, res) => {
             await client.DEL(String(callbackId))
             break;
         }
-        console.log(result)
+        const response = JSON.parse(result.result!)
 
         if(result.type === "Error"){
             res.status(200).json({
@@ -243,7 +243,8 @@ app.post('/order',middleware,async(req, res) => {
 
         res.status(200).json({
             message:"Order craeted Successfully",
-            fills: result
+            orderId: response.orderId,
+            fills: response.fills
         })
     } catch (error) {
         res.status(411).json({

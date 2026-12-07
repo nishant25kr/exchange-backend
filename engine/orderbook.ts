@@ -14,6 +14,11 @@ interface OrderBookUpdate {
     orderId: number
 }
 
+interface ReturnType{
+    orderId: number,
+    fills: (Fill | OrderBookUpdate)[]
+}
+
 export class OrderBook {
     private symbol: string;
     private nextOrderId: number;
@@ -41,7 +46,7 @@ export class OrderBook {
 
     }
 
-    addOrder(userId: number, type: "ask" | "bids", price: number, qty: number): (Fill | OrderBookUpdate)[] {
+    addOrder(userId: number, type: "ask" | "bids", price: number, qty: number,orderId: number): ReturnType {
         const fills: (Fill | OrderBookUpdate)[] = [];
 
         if (type == 'ask') {
@@ -95,7 +100,7 @@ export class OrderBook {
                 if (!this.orderbook.ask.has(price)) {
                     this.orderbook.ask.set(price, { order: [] })
                 }
-                const orderId = this.nextOrderId++
+                // const orderId = this.nextOrderId++
                 this.orderbook.ask.get(price)?.order.push({
                     userId: userId,
                     qty: qty,
@@ -164,7 +169,7 @@ export class OrderBook {
                 if (!this.orderbook.bids.has(price)) {
                     this.orderbook.bids.set(price, { order: [] });
                 }
-                const orderId = this.nextOrderId++
+                // const orderId = this.nextOrderId++
                 this.orderbook.bids.get(price)?.order.push({
                     userId,
                     qty,
@@ -183,7 +188,7 @@ export class OrderBook {
             }
         }
 
-        return fills;
+        return {orderId: orderId, fills};
     }
 
     cancleOrder(userId: number, type: "ask" | "bid", price: number, orderId: number) {
@@ -194,14 +199,14 @@ export class OrderBook {
 
             if (!this.orderbook.ask.get(price)?.order.find(o => o.orderId === orderId)) {
                 return result = { message: "orderId not found" }
-                
+
             }
 
             const order = this.orderbook.ask.get(price)!.order.filter(o => o.orderId !== orderId)
 
             this.orderbook.ask.set(price, { order: order })
 
-            return result = {message:'success'};
+            return result = { message: 'success' };
 
         }
 
@@ -214,7 +219,7 @@ export class OrderBook {
 
             this.orderbook.bids.set(price, { order: order })
 
-            return result = {message:'success'};
+            return result = { message: 'success' };
 
         }
 
