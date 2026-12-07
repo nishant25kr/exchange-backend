@@ -18,8 +18,6 @@ export const OnrampSchema = z.object({
 
 export const DepositSchema = z.object({
     qty: z.number(),
-    return_queue: z.string(),
-    callbackId: z.number(),
     ticker: z.string(),
 })
 
@@ -31,8 +29,7 @@ export const GetBalanceSchema = z.object({
 export const PlaceOrderSchema = z.object({
     type: z.string(),
     price: z.number(),
-    qty: z.number(),
-    callbackId: z.number()
+    qty: z.number()
 })
 
 export const DeleteOrderSchema = z.object({

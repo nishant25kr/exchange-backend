@@ -35,8 +35,9 @@ export class OrderBook {
         }
 
         setInterval(() => {
+            console.log("=".repeat(Math.floor(Math.random() * 10)))
             console.dir(this.orderbook, { depth: null, colors: true });
-        }, 2000);
+        }, 3000);
 
     }
 

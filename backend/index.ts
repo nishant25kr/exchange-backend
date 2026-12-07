@@ -89,22 +89,22 @@ app.post("/onramp", middleware, async (req, res) => {
             message: "Validation failed"
         })
     }
-
+    const callbackId = Math.floor(Math.random()*1000)
     await client.lPush("engine-queue", JSON.stringify({
         type: "onramp",
         payload: {
             userId: (req as any).user.id,
             amount: parsedData.data.usd,
             return_queue: parsedData.data.return_queue,
-            callbackId: parsedData.data.callbackId
+            callbackId: callbackId
         }
     }))
 
     let result
     while (true) {
-        const value = await client.HGETALL(String(parsedData.data.callbackId))
+        const value = await client.HGETALL(String(callbackId))
         if (Object.keys(value).length == 0) continue;
-        await client.DEL(String(parsedData.data.callbackId))
+        await client.DEL(String(callbackId))
         result = value
         break;
     }
@@ -123,6 +123,8 @@ app.post("/deposite", middleware, async (req, res) => {
         })
     }
 
+    const callbackId = Math.floor(Math.random()*1000)
+
     try {
         await client.lPush("engine-queue", JSON.stringify({
             type: "deposit",
@@ -130,15 +132,15 @@ app.post("/deposite", middleware, async (req, res) => {
                 userId: (req as any).user.id,
                 qty: parsedData.data.qty,
                 ticker: parsedData.data.ticker,
-                return_queue: parsedData.data.return_queue,
-                callbackId: parsedData.data.callbackId
+                callbackId: callbackId
             }
         }))
         let result
+        console.log("callbackId",callbackId)
         while (true) {
-            const value = await client.HGETALL(String(parsedData.data.callbackId))
+            const value = await client.HGETALL(String(callbackId))
             if (Object.keys(value).length == 0) continue;
-            await client.DEL(String(parsedData.data.callbackId))
+            await client.DEL(String(callbackId))
             result = value
             break;
         }
@@ -163,20 +165,22 @@ app.post("/getbalance", middleware, async (req, res) => {
         })
     }
 
+    const callbackId = Math.floor(Math.random()*1000)
+
     try {
         await client.lPush("engine-queue", JSON.stringify({
             type: "get_balances",
             payload: {
                 userId: (req as any).user.id,
-                callbackId: parsedData.data.callbackId
+                callbackId: callbackId
             }
         }))
         let result;
         
         while (true) {
-            const value = await client.HGETALL(String(parsedData.data.callbackId))
+            const value = await client.HGETALL(String(callbackId))
             if (Object.keys(value).length == 0) continue;
-    
+            await client.DEL(String(callbackId))
             result = value;
             break;
         }
@@ -204,6 +208,8 @@ app.post('/order',middleware,async(req, res) => {
         })
     }
 
+    const callbackId = Math.floor(Math.random()*1000)
+
     try {
         await client.lPush(ENGINE_QUEUE, JSON.stringify({
             type:"create_order",
@@ -212,21 +218,22 @@ app.post('/order',middleware,async(req, res) => {
                 type: parsedData.data.type,
                 price: parsedData.data.price,
                 qty: parsedData.data.qty,
-                callbackId: parsedData.data.callbackId
+                callbackId: callbackId
             }
         }))
 
         let result;
         while(true){
-            const value = await client.HGETALL(String(parsedData.data.callbackId))
+            const value = await client.HGETALL(String(callbackId))
             if (Object.keys(value).length == 0) continue;
-    
+            
             result = value;
+            await client.DEL(String(callbackId))
             break;
         }
-console.log(result)
+        console.log(result)
+
         if(result.type === "Error"){
-            console.log(result)
             res.status(200).json({
                 type: result.type,
                 message: result.message

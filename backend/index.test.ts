@@ -218,27 +218,52 @@ const return_queue = "response_queue"
 // })
 
 test("cancel order works fine", async() => {
-const username = "Nishant" + Math.random()
-    const password = '123123'
-    const callbackId = Math.floor(Math.random() * 1000)
 
+    const username = "Nishant" + Math.random()
+    const password = '123123'
+    
+    const username1 = "Nishant" + Math.random()
+    const password1 = '123123'
+
+    const callbackId = Math.floor(Math.random() * 1000)
+    
     const signupResponse = await axios.post(`${BACKEND_URL}/signup`, {
         username,
         password
     })
     expect(signupResponse.status).toBe(200)
     expect(signupResponse.data.message).toBe("Signup successfull")
+    
+    
+    const signupResponse1 = await axios.post(`${BACKEND_URL}/signup`, {
+        username : username1,
+        password : password1
+    })
 
+    expect(signupResponse1.status).toBe(200)
+    expect(signupResponse1.data.message).toBe("Signup successfull")
+    
     const signInresponse = await axios.post(`${BACKEND_URL}/signin`, {
         username,
         password
     })
     expect(signInresponse.status).toBe(200)
     expect(signInresponse.data.message).toBe("SignIn successfull")
+    
 
     const token = signInresponse.data.token
+    
+    const signInresponse1 = await axios.post(`${BACKEND_URL}/signin`, {
+         username : username1,
+        password : password1
+    })
+    expect(signInresponse1.status).toBe(200)
+    expect(signInresponse1.data.message).toBe("SignIn successfull")
 
-    const depositResponse = await axios.post(`${BACKEND_URL}/onramp`, {
+    
+    const token1 = signInresponse1.data.token
+    
+    const onrampResponse = await axios.post(`${BACKEND_URL}/onramp`, {
         usd: 10,
         return_queue,
         callbackId,
@@ -249,22 +274,84 @@ const username = "Nishant" + Math.random()
         }
     })
     
-    expect(depositResponse.status).toBe(200)
-    expect(depositResponse.data.message).toBe("Onramp completed")
-    console.log("hello there")
-    const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
-        type :"ask",
-        price: 10,
-        qty: 1,
+
+    expect(onrampResponse.status).toBe(200)
+    expect(onrampResponse.data.message).toBe("Onramp completed")
+    
+    const onrampResponse1 = await axios.post(`${BACKEND_URL}/onramp`, {
+        usd: 10,
+        return_queue,
         callbackId,
+    }, {
+        headers:{
+            'Authorization': `Bearer ${token1}`,
+            'Content-Type': 'application/json'
+        }
+    })
+    
+    expect(onrampResponse1.status).toBe(200)
+    expect(onrampResponse1.data.message).toBe("Onramp completed")
+    
+    
+    const depositeResponse = await axios.post(`${BACKEND_URL}/deposite`, {
+        qty: 10,
+        ticker: 'sol'
     }, {
         headers:{
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
         }
     })
-    console.log("hello there")
+    
+    expect(depositeResponse.status).toBe(200)
+    expect(onrampResponse.data.message).toBe("Onramp completed")
+    
+
+    const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
+        type :"ask",
+        price: 5,
+        qty: 1,
+    }, {
+        headers:{
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+        }
+    })
+    
     console.log(OrderResponse.data)
+    
+
+    const OrderResponse1 = await axios.post(`${BACKEND_URL}/order`, {
+        type :"bids",
+        price: 5,
+        qty: 1,
+    }, {
+        headers:{
+            'Authorization': `Bearer ${token1}`,
+            'Content-Type': 'application/json'
+        }
+    })
+    
+    console.log("hello there")
+    console.log(OrderResponse1.data)
+
+    //todo: write the test when sell order is save then order the buyer 
+    // and rewrite the inmemory data of engine
+
+
+    // const OrderResponse2 = await axios.post(`${BACKEND_URL}/order`, {
+    //     type :"bids",
+    //     price: 5,
+    //     qty: 1,
+    // }, {
+    //     headers:{
+    //         'Authorization': `Bearer ${token}`,
+    //         'Content-Type': 'application/json'
+    //     }
+    // })
+    
+    // console.log("hello there")
+    // console.log(OrderResponse2.data)
 
     // const order = OrderResponse.data.fills.result
     // const orderId = order[order.length-1].orderId
