@@ -271,7 +271,7 @@ test("cancel order works fine", async() => {
     expect(onrampResponse.data.message).toBe("Onramp completed")
     
     const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
-        type :"ask",
+        type :"bids",
         price: 5,
         qty: 1,
     }, {
@@ -285,7 +285,7 @@ test("cancel order works fine", async() => {
     expect(OrderResponse.data.message).toBe("Order craeted Successfully")
     
     const CancelOrderResponse = await axios.post(`${BACKEND_URL}/cancel`, {
-        type :"ask",
+        type :"bid",
         price: 5,
         orderId: OrderResponse.data.orderId
         
@@ -295,8 +295,8 @@ test("cancel order works fine", async() => {
             'Content-Type': 'application/json'
         }
     })
-    
-    expect(OrderResponse.status).toBe(200)   
-    expect(CancelOrderResponse.data.message).toBe("success");
+
+    expect(CancelOrderResponse.status).toBe(200)   
+    expect(CancelOrderResponse.data.message).toBe("Order deleted successully")
         
 })

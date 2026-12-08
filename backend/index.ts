@@ -288,15 +288,14 @@ app.post('/cancel', middleware, async(req,res) => {
             break;
         }
 
-        console.log(JSON.parse(result?.result!))
-        const response = JSON.parse(result?.result!)
-
-        // if(result.message !== 'success'){
-        //     return res.status(411).json({
-        //         message: response.message
-        //     })
-        // }
-
+        const response = JSON.parse(result?.response!)
+        console.log(response)
+        
+        if(response.type !== 'success'){
+            return res.status(411).json({
+                message: response.message
+            })
+        }
 
         res.status(200).json({
             message: response.message

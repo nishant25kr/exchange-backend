@@ -19,6 +19,18 @@ interface ReturnType{
     fills: (Fill | OrderBookUpdate)[]
 }
 
+interface Order {
+  userId: number;
+  qty: number;
+  filedQty: number; 
+  orderId: number;
+}
+
+type OrderResponse =
+  | { type: string; message: string; order: Order; symbol: string }
+  | { type: string; message: string }
+  | undefined
+
 export class OrderBook {
     private symbol: string;
     private nextOrderId: number;
@@ -191,35 +203,45 @@ export class OrderBook {
         return {orderId: orderId, fills};
     }
 
-    cancleOrder(userId: number, type: "ask" | "bid", price: number, orderId: number) {
+    cancleOrder(userId: number, type: "ask" | "bid", price: number, orderId: number): OrderResponse {
         console.log(userId, type, price, orderId)
         let result;
 
         if (type == "ask") {
-
-            if (!this.orderbook.ask.get(price)?.order.find(o => o.orderId === orderId)) {
-                return result = { message: "orderId not found" }
-
+            const existOrder = this.orderbook.ask.get(price)?.order.find(o => o.orderId === orderId)
+            if (!existOrder) {
+                return result = { type: "Error", message: "orderId not found" }
             }
 
             const order = this.orderbook.ask.get(price)!.order.filter(o => o.orderId !== orderId)
 
             this.orderbook.ask.set(price, { order: order })
 
-            return result = { message: 'success' };
+            return { 
+                type: 'success',
+                message: 'Order deleted successully',
+                symbol: this.symbol,
+                order: existOrder
+            };
 
         }
 
         if (type == "bid") {
-            if (!this.orderbook.bids.get(price)?.order.find(o => o.orderId === orderId)) {
-                return result = { message: "orderId not found" }
+            const existOrder = this.orderbook.bids.get(price)?.order.find(o => o.orderId === orderId)
+            if (!existOrder) {
+                return result = { type: "Error", message: "orderId not found" }
             }
 
             const order = this.orderbook.bids.get(price)!.order.filter(o => o.orderId !== orderId)
 
             this.orderbook.bids.set(price, { order: order })
 
-            return result = { message: 'success' };
+            return { 
+                type: 'success',
+                message: 'Order deleted successully',
+                symbol: this.symbol,
+                order: existOrder
+            };
 
         }
 

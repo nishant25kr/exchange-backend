@@ -168,13 +168,28 @@ client.connect()
                 const price = parsedData.payload.price;
                 const orderId = parsedData.payload.orderId;
                 const callbackId = parsedData.payload.callbackId
+
                 const response = SOL_ORDERBOOK.cancleOrder(121, type, price, orderId)
+
+                if(!response){
+                    return;
+                }
+
                 const result = JSON.stringify(response)
 
-                console.log("inside",parsedData.payload)
+                if(response?.type === "success"){
+                    console.log("response", response.order.userId)
+                    if(type == 'ask'){
+                        STOCK_BALANCES[response.order.userId]![response.symbol]! += response.order.qty
+                    }
 
+                    if(type == 'bid'){
+                        USER_USD_BALANCES[response.order.userId]! += response.order.qty * price;
+                    }
+                }
+                    
                 try {
-                    await sendClinet.HSET(String(callbackId), { result: result });
+                await sendClinet.HSET(String(callbackId), { response: result });
                 } catch (error) {
                     console.log("error", error)
                 }
