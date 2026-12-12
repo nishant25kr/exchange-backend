@@ -1,5 +1,6 @@
 import { createClient } from 'redis'
 import { OrderBook } from './orderbook';
+import { CancelOrderSchema, CreateOrderSchema, DepositeSchema, GetBalanceSchema, OnRampSchema, TypeSchema } from './types';
 
 const client = createClient();
 
@@ -23,24 +24,53 @@ client.connect()
             if (!value) {
                 continue;
             }
-            const parsedData = JSON.parse(value.element)
+            
+            const data = JSON.parse(value.element).type
+            console.log("data",data)
+            const recievedType = TypeSchema.safeParse(data)
+            if(!recievedType.success){
+                console.log("not success")
+                throw Error("Invalid Type")
+            }
 
-            if (parsedData.type == "onramp") {
+            if (data == "onramp") {
+                console.log("inside onramp",JSON.parse(value.element).payload)
+                const parsedData = OnRampSchema.safeParse(JSON.parse(value.element).payload)
+                
+                if(!parsedData.success){
+                    // await sendClinet.HSET(String(parsedData.data!.callbackId), { USD: USER_USD_BALANCES[userId] })    
+                    console.log("error validation failed")
+                    return
+                }
+                console.log('parsedData',parsedData.data)
+                const userId = parsedData.data.userId;
+                const amount = parsedData.data.amount;
+                const callbackId = parsedData.data.callbackId;
 
-                const userId = parsedData.payload.userId;
                 if (!USER_USD_BALANCES[userId]) {
                     USER_USD_BALANCES[userId] = 0;
                 }
-                USER_USD_BALANCES[userId] += parsedData.payload.amount
 
-                await sendClinet.HSET(String(parsedData.payload.callbackId), { USD: USER_USD_BALANCES[userId] })
+                USER_USD_BALANCES[userId] += amount
+                const response = { 
+                    usd: USER_USD_BALANCES[userId] 
+                }
+
+                await sendClinet.HSET(callbackId, response)
             }
 
-            if (parsedData.type == "deposit") {
-                const userId = parsedData.payload.userId;
-                const ticker = parsedData.payload.ticker;
-                const qty = parsedData.payload.qty
-                const return_queue = parsedData.payload.return_queue
+            if (data == "deposit") {
+
+                const parsedData = DepositeSchema.safeParse(JSON.parse(value.element).payload)
+
+                if(!parsedData.success){
+                    throw Error("Validation failed")
+                }
+
+                const userId = parsedData.data.userId;
+                const ticker = parsedData.data.ticker;
+                const qty = parsedData.data.qty
+                const callbackId = parsedData.data.callbackId
 
                 if (!STOCK_BALANCES[userId]) {
                     STOCK_BALANCES[userId] = {}
@@ -49,31 +79,57 @@ client.connect()
                 if (!STOCK_BALANCES[userId][ticker]) {
                     (STOCK_BALANCES[userId]!)[ticker] = 0;
                 }
+
                 (STOCK_BALANCES[userId]!)[ticker] += qty;
 
-                await sendClinet.HSET(String(parsedData.payload.callbackId), STOCK_BALANCES[userId])
+                const response = {
+                    "stock" : (STOCK_BALANCES[userId]!)[ticker]
+                }
+
+                await sendClinet.HSET(callbackId,response)
             }
 
-            if (parsedData.type == "get_balances") {
-                console.log("inside")
-                console.log(parsedData)
-                const userId = parsedData.payload.userId
+            if (data == "get_balances") {
+                
+                const parsedData = GetBalanceSchema.safeParse(JSON.parse(value.element).payload)
+                
+                if(!parsedData.success){
+                    throw Error("Validation failed")
+                }
+                const userId = parsedData.data.userId
+                const callbackId = parsedData.data.callbackId
+
                 let balance;
+                let stocks;
+
                 if (!USER_USD_BALANCES[userId]) {
                     balance = 0
                 } else {
                     balance = USER_USD_BALANCES[userId]
+                    stocks = STOCK_BALANCES[userId]
                 }
                 console.log(balance)
-                await sendClinet.HSET(String(parsedData.payload.callbackId), { USD: balance })
+                const response ={
+                    usd: balance, 
+                    stock:  JSON.stringify(stocks)
+                
+                }
+                await sendClinet.HSET(callbackId ,response)
             }
 
-            if (parsedData.type == "create_order") {
-                const userId = parsedData.payload.userId;
-                const type = parsedData.payload.type;
-                const price = parsedData.payload.price;
-                const qty = parsedData.payload.qty;
-                const ticker = "sol"
+            if (data == "create_order") {
+                console.log("inside create order",JSON.parse(value.element).payload)
+                const parsedData = CreateOrderSchema.safeParse(JSON.parse(value.element).payload)
+                if(!parsedData.success){
+                    throw Error("Validation failed")
+                }
+
+                const userId = parsedData.data.userId;
+                const type = parsedData.data.type;
+                const price = parsedData.data.price;
+                const qty = parsedData.data.qty;
+                const ticker = parsedData.data.ticker
+                const callbackId = parsedData.data.callbackId
 
                 if (type === 'ask') {
                     const availableQty = STOCK_BALANCES[userId]?.[ticker] ?? 0;
@@ -82,30 +138,31 @@ client.connect()
                             type: 'Error',
                             message: "you have less Quantity"
                         }
-                        await sendClinet.HSET(String(parsedData.payload.callbackId), response);
+                        await sendClinet.HSET(callbackId, response);
                         return
                     }
                 }
-                if (type === 'bids') {
+
+                if (type === 'bid') {
                     const requiredAmount = price * qty
                     if (USER_USD_BALANCES[userId]! < requiredAmount) {
                         const response = {
                             type: 'Error',
                             message: "you have less USD"
                         }
-                        await sendClinet.HSET(String(parsedData.payload.callbackId), response);
+                        await sendClinet.HSET(callbackId, response);
                         return
                     }
                 }
                 const orderId = Math.floor(Math.random() * 1000)
                 
-                const res = SOL_ORDERBOOK.addOrder(userId, type, price, qty,orderId);
+                const res = SOL_ORDERBOOK.addOrder(userId, type, price, qty, orderId);
 
                 res.fills.forEach(fill => {
 
                     if (fill.type === 'orderbookupdate') {
                         
-                        if (type == 'bids') {
+                        if (type == 'bid') {
                             const amoutToLock = fill.price * fill.qty
                             USER_USD_BALANCES[fill.userId]! -= amoutToLock
                         }
@@ -118,7 +175,7 @@ client.connect()
 
                     if (fill.type == 'fill') {
 
-                        if (type == "bids") {
+                        if (type == "bid") {
 
                             USER_USD_BALANCES[fill.seller]! += fill.qty * fill.price;
                             USER_USD_BALANCES[fill.buyer]! -= fill.qty * fill.price;
@@ -156,20 +213,30 @@ client.connect()
                 const result = JSON.stringify(res)
 
                 try {
-                    await sendClinet.HSET(String(parsedData.payload.callbackId), { result: result })
+                    await sendClinet.HSET(callbackId, { result: result })
                 } catch (error: any) {
                     console.log("error", error)
 
                 }
             }
 
-            if (parsedData.type == "cancel_order") {
-                const type = parsedData.payload.type;
-                const price = parsedData.payload.price;
-                const orderId = parsedData.payload.orderId;
-                const callbackId = parsedData.payload.callbackId
+            if (data == "cancel_order") {
+                console.log("inside calcle order",JSON.parse(value.element).payload)
+                const parsedData = CancelOrderSchema.safeParse(JSON.parse(value.element).payload)
 
-                const response = SOL_ORDERBOOK.cancleOrder(121, type, price, orderId)
+                if(!parsedData.success){
+                    console.log(parsedData.error.message)
+                    throw Error("Validatation failed")
+                }
+
+                const type = parsedData.data.type;
+                const price = parsedData.data.price;
+                const orderId = parsedData.data.orderId;
+                const callbackId = parsedData.data.callbackId
+                const userId = parsedData.data.userId
+                const ticker = parsedData.data.ticker
+
+                const response = SOL_ORDERBOOK.cancelOrder(userId, type, price, orderId)
 
                 if(!response){
                     return;
@@ -178,9 +245,9 @@ client.connect()
                 const result = JSON.stringify(response)
 
                 if(response?.type === "success"){
-                    console.log("response", response.order.userId)
+
                     if(type == 'ask'){
-                        STOCK_BALANCES[response.order.userId]![response.symbol]! += response.order.qty
+                        STOCK_BALANCES[userId]![response.symbol]! += response.order.qty
                     }
 
                     if(type == 'bid'){

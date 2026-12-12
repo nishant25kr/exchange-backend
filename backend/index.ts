@@ -15,6 +15,16 @@ const prisma = db.orm.public
 const app = express()
 app.use(express.json())
 
+
+function getRamdomId(){
+    let result= "";
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYS1234567890abcdefghijklmnopqrestuvwxyz'
+    for (let i = 0; i < 10; i++) {
+        result += characters.charAt(Math.floor(Math.random() * characters.length));
+    }
+    return result
+}
+
 app.post("/signup", async (req, res) => {
     const parsedData = CreateUserSchema.safeParse(req.body)
     if (!parsedData.success) {
@@ -23,7 +33,6 @@ app.post("/signup", async (req, res) => {
         })
     }
 
-    // const existingUser = await pool.query(`SELECT * FROM users WHERE username=$`,[parsedData.data.username])
     const existingUser = await prisma.User.where({ username: parsedData.data.username }).first();
 
     if (existingUser) {
@@ -32,7 +41,6 @@ app.post("/signup", async (req, res) => {
         })
     }
 
-    // const newUser = await pool.query(`INSERT INTO users (username,password) VALUES ($1, $2) RETURNING id;`, [parsedData.data.username,parsedData.data.password]);
     const newUser = await prisma.User.create({
         username: parsedData.data.username,
         password: parsedData.data.password,
@@ -89,13 +97,12 @@ app.post("/onramp", middleware, async (req, res) => {
             message: "Validation failed"
         })
     }
-    const callbackId = Math.floor(Math.random()*1000)
+    const callbackId = getRamdomId()
     await client.lPush("engine-queue", JSON.stringify({
         type: "onramp",
         payload: {
             userId: (req as any).user.id,
             amount: parsedData.data.usd,
-            return_queue: parsedData.data.return_queue,
             callbackId: callbackId
         }
     }))
@@ -115,7 +122,8 @@ app.post("/onramp", middleware, async (req, res) => {
     })
 })
 
-app.post("/deposite", middleware, async (req, res) => {
+app.post("/deposit", middleware, async (req, res) => {
+    console.log("inside deposite",req.body)
     const parsedData = DepositSchema.safeParse(req.body)
     if (!parsedData.success) {
         return res.status(411).json({
@@ -184,7 +192,7 @@ app.post("/getbalance", middleware, async (req, res) => {
             result = value;
             break;
         }
-
+        console.log("result",result)
         return res.status(200).json({
             message: "balance fetch successfully",
             result
@@ -208,7 +216,7 @@ app.post('/order',middleware,async(req, res) => {
         })
     }
 
-    const callbackId = Math.floor(Math.random()*1000)
+    const callbackId = getRamdomId();
 
     try {
         await client.lPush(ENGINE_QUEUE, JSON.stringify({
@@ -218,6 +226,7 @@ app.post('/order',middleware,async(req, res) => {
                 type: parsedData.data.type,
                 price: parsedData.data.price,
                 qty: parsedData.data.qty,
+                ticker: "sol",
                 callbackId: callbackId
             }
         }))
@@ -255,8 +264,8 @@ app.post('/order',middleware,async(req, res) => {
 })
 
 app.post('/cancel', middleware, async(req,res) => {
+    console.log(req.body)
     const parsedData = DeleteOrderSchema.safeParse(req.body)  
-    const callbackId = Math.floor(Math.random() * 1000)
     
     if(!parsedData.success){
         console.log("hello there from success")
@@ -264,16 +273,19 @@ app.post('/cancel', middleware, async(req,res) => {
             message:"Validation failed"
         })
     }
-
+    
+    const callbackId = getRamdomId()
 
     try {
         await client.lPush(ENGINE_QUEUE,JSON.stringify({
             type:"cancel_order",
             payload:{
+                userId: (req as any).user.id,
                 type: parsedData.data.type,
                 price: parsedData.data.price,
                 orderId: parsedData.data.orderId,
-                callbackId: callbackId
+                callbackId: callbackId,
+                ticker: parsedData.data.ticker
             }
         }))
 

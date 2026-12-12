@@ -12,8 +12,7 @@ export const SigninUserSchema = z.object({
 
 export const OnrampSchema = z.object({
     usd: z.number(),
-    return_queue: z.string(),
-    callbackId: z.number()
+
 })
 
 export const DepositSchema = z.object({
@@ -36,5 +35,6 @@ export const DeleteOrderSchema = z.object({
     type: z.string(),
     price: z.number(),
     orderId: z.number(),
+    ticker: z.string()
 
 })

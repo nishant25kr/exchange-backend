@@ -133,7 +133,7 @@ const return_queue = "response_queue"
 
 //     const token = signInresponse.data.token
 
-//     const depositResponse = await axios.post(`${BACKEND_URL}/onramp`, {
+//     const onrampResponse = await axios.post(`${BACKEND_URL}/onramp`, {
 //         usd: 10,
 //         return_queue,
 //         callbackId,
@@ -143,9 +143,20 @@ const return_queue = "response_queue"
 //             'Content-Type': 'application/json'
 //         }
 //     })
+
+//     const depositResponse = await axios.post(`${BACKEND_URL}/deposit`, {
+//         qty: 20,
+//         ticker: "sol"
+//     }, {
+//         headers:{
+//             'Authorization': `Bearer ${token}`,
+//             'Content-Type': 'application/json'
+//         }
+//     })
     
-//     expect(depositResponse.status).toBe(200)
-//     expect(depositResponse.data.message).toBe("Onramp completed")
+//     console.log(depositResponse.data)    
+//     expect(onrampResponse.status).toBe(200)
+//     expect(onrampResponse.data.message).toBe("Onramp completed")
 
 //     const getBalance_Response = await axios.post(`${BACKEND_URL}/getbalance`, {
 //         callbackId
@@ -155,9 +166,9 @@ const return_queue = "response_queue"
 //             'Content-Type': 'application/json'
 //         }
 //     })
-
+//     console.log(getBalance_Response.data.stock)
 //     expect(getBalance_Response.status).toBe(200)
-//     expect(getBalance_Response.data.result.USD).toBe('10')
+//     expect(getBalance_Response.data.result.usd).toBe('10')
 //     expect(getBalance_Response.data.message).toBe("balance fetch successfully")
 // })
 
@@ -243,8 +254,6 @@ test("cancel order works fine", async() => {
         
     const onrampResponse = await axios.post(`${BACKEND_URL}/onramp`, {
         usd: 10,
-        return_queue,
-        callbackId,
     }, {
         headers:{
             'Authorization': `Bearer ${token}`,
@@ -252,26 +261,11 @@ test("cancel order works fine", async() => {
         }
     })
     
-
     expect(onrampResponse.status).toBe(200)
     expect(onrampResponse.data.message).toBe("Onramp completed")
     
-    
-    const depositeResponse = await axios.post(`${BACKEND_URL}/deposite`, {
-        qty: 10,
-        ticker: 'sol'
-    }, {
-        headers:{
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-        }
-    })
-    
-    expect(depositeResponse.status).toBe(200)
-    expect(onrampResponse.data.message).toBe("Onramp completed")
-    
     const OrderResponse = await axios.post(`${BACKEND_URL}/order`, {
-        type :"bids",
+        type :"bid",
         price: 5,
         qty: 1,
     }, {
@@ -280,14 +274,15 @@ test("cancel order works fine", async() => {
             'Content-Type': 'application/json'
         }
     })
-    
+    console.log(OrderResponse.data)    
     expect(OrderResponse.status).toBe(200)   
     expect(OrderResponse.data.message).toBe("Order craeted Successfully")
     
     const CancelOrderResponse = await axios.post(`${BACKEND_URL}/cancel`, {
         type :"bid",
         price: 5,
-        orderId: OrderResponse.data.orderId
+        orderId: OrderResponse.data.orderId,
+        ticker:"sol"
         
     }, {
         headers:{

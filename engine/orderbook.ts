@@ -58,7 +58,8 @@ export class OrderBook {
 
     }
 
-    addOrder(userId: number, type: "ask" | "bids", price: number, qty: number,orderId: number): ReturnType {
+    addOrder(userId: number, type: "ask" | "bid", price: number, qty: number,orderId: number): ReturnType {
+        console.log("inside add order")
         const fills: (Fill | OrderBookUpdate)[] = [];
 
         if (type == 'ask') {
@@ -130,7 +131,7 @@ export class OrderBook {
             }
         }
 
-        if (type == 'bids') {
+        if (type == 'bid') {
             const SellerPrices = [...this.orderbook.ask.keys()].sort((a, b) => Number(a) - Number(b));
             let remainingQuantity = qty;
 
@@ -203,7 +204,7 @@ export class OrderBook {
         return {orderId: orderId, fills};
     }
 
-    cancleOrder(userId: number, type: "ask" | "bid", price: number, orderId: number): OrderResponse {
+    cancelOrder(userId: number, type: "ask" | "bid", price: number, orderId: number): OrderResponse {
         console.log(userId, type, price, orderId)
         let result;
 
